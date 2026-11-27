@@ -1,0 +1,184 @@
+@import "tailwindcss";
+
+/* ============================================================
+   Design system — Minibar EJC PNSS (O Importante é a Rosa!)
+   Tokens usados pelas classes Tailwind (bg-brand-700, text-sand-…).
+   ============================================================ */
+@theme {
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Títulos da marca: condensada, como na arte do retiro. */
+  --font-display: 'Oswald', 'Inter', system-ui, sans-serif;
+
+  /* Identidade "O Importante é a Rosa!" (EJC PNSS Itabira):
+     marrom café da arte, usado com parcimônia (ação primária, item ativo). */
+  --color-brand-50: #f8f1e8;
+  --color-brand-100: #efe1cf;
+  --color-brand-200: #dfc3a2;
+  --color-brand-300: #c99f74;
+  --color-brand-400: #a97a51;
+  --color-brand-500: #8a5c3a;
+  --color-brand-600: #6e4630;
+  --color-brand-700: #573626;
+  --color-brand-800: #452d22;
+  --color-brand-900: #33211a;
+  --color-brand-950: #21150f;
+
+  /* Caramelo e pêssego da ilustração — só como detalhe. */
+  --color-gold-400: #eabd86;
+  --color-gold-500: #bb7b36;
+  --color-gold-600: #9a6229;
+
+  /* Creme da camiseta clara (fundos, bordas, superfícies). */
+  --color-sand-50: #fbf9f0;
+  --color-sand-100: #f4f0de;
+  --color-sand-200: #e8e1c8;
+  --color-sand-300: #d7cdab;
+
+  --radius-card: 14px;
+}
+
+:root {
+  color-scheme: light;
+  --surface: #ffffff;
+  --page: #f7f3e4;
+  --border: #e6dec6;
+  --ring: color-mix(in srgb, var(--color-brand-500) 28%, transparent);
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  width: 100%;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+
+body {
+  margin: 0;
+  overflow-x: hidden;
+  overflow-x: clip;
+  overscroll-behavior-y: none;
+  background-color: var(--page);
+  color: #2a1c15;
+  font-family: var(--font-sans);
+  font-feature-settings: 'cv11', 'ss01';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+input, select, textarea, button {
+  font-family: inherit;
+}
+
+/* Evita zoom automático no iOS ao focar inputs (só em telas pequenas;
+   no computador os campos usam o tamanho definido em cada componente). */
+@media (max-width: 767px) {
+  input, select, textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Foco visível e consistente em todo o app (teclado). */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+:where(input, select, textarea):focus-visible {
+  outline: none;
+}
+
+/* Valores monetários e quantidades alinhados. */
+.tabular-nums, td, .num {
+  font-variant-numeric: tabular-nums;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+/* Sombras: muito sutis, neutras (nomes mantidos por compatibilidade). */
+.shadow-warm-sm {
+  box-shadow: 0 1px 2px rgba(28, 22, 16, 0.04);
+}
+.shadow-warm {
+  box-shadow: 0 1px 2px rgba(28, 22, 16, 0.04), 0 4px 12px -4px rgba(28, 22, 16, 0.08);
+}
+.shadow-warm-lg {
+  box-shadow: 0 2px 6px rgba(28, 22, 16, 0.05), 0 16px 40px -12px rgba(28, 22, 16, 0.18);
+}
+
+/* Entrada discreta de modais, folhas e avisos. */
+@keyframes mb-fade-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes mb-slide-up { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
+@keyframes mb-pop { from { opacity: 0; transform: scale(.97) } to { opacity: 1; transform: none } }
+.anim-fade { animation: mb-fade-in .15s ease-out both }
+.anim-up { animation: mb-slide-up .18s cubic-bezier(.2,.8,.2,1) both }
+.anim-pop { animation: mb-pop .15s ease-out both }
+@media (prefers-reduced-motion: reduce) {
+  .anim-fade, .anim-up, .anim-pop { animation: none }
+}
+
+/* Barra de rolagem discreta. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background-color: var(--color-sand-300);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: #b9b1a4;
+  background-clip: content-box;
+}
+.no-scrollbar::-webkit-scrollbar { display: none }
+.no-scrollbar { scrollbar-width: none }
+
+/* Tabelas de relatório: no celular cada linha vira um cartão com rótulos
+   (sem rolagem lateral). No computador continua tabela normal. */
+@media (max-width: 639px) {
+  .tabela-responsiva thead { display: none; }
+  .tabela-responsiva, .tabela-responsiva tbody, .tabela-responsiva tr, .tabela-responsiva td { display: block; width: 100%; }
+  .tabela-responsiva tr { padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--color-sand-200); }
+  .tabela-responsiva tr:last-child { border-bottom: 0; }
+  .tabela-responsiva td { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 0.15rem 0 !important; text-align: right; }
+  .tabela-responsiva td::before { content: attr(data-label); flex-shrink: 0; text-align: left; font-size: 0.75rem; font-weight: 500; color: #78716c; }
+  .tabela-responsiva td:first-child { padding-bottom: 0.35rem !important; text-align: left; font-weight: 600; color: #1c1917; }
+  .tabela-responsiva td:first-child::before, .tabela-responsiva td[colspan]::before { content: none; }
+  .tabela-responsiva td[colspan] { justify-content: center; text-align: center; }
+}
+
+/* Layout nunca mais largo que a tela: itens de grid/flex podem encolher
+   (sem isso, um nome longo "trava" a largura da coluna e empurra a página
+   e o menu inferior para fora da tela no celular). */
+.grid > * {
+  min-width: 0;
+}
+/* ícones nunca encolhem */
+svg {
+  flex-shrink: 0;
+}
+select, input, textarea {
+  max-width: 100%;
+}
+img, video, canvas {
+  max-width: 100%;
+}
