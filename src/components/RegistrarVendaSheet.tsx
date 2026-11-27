@@ -53,6 +53,8 @@ export function RegistrarVendaSheet({ open, onClose, vendedorAtualId }: Registra
   const [periodoId, setPeriodoId] = useState('')
   const [vendedorId, setVendedorId] = useState('')
   const [compradorTipo, setCompradorTipo] = useState<CompradorTipo>('encontrista')
+  // Pais e visitantes: venda avulsa, sem informar equipe nem nome.
+  const [avulso, setAvulso] = useState(false)
   const [circuloId, setCirculoId] = useState('')
   const [equipeId, setEquipeId] = useState('')
   const [compradorId, setCompradorId] = useState('')
@@ -88,7 +90,10 @@ export function RegistrarVendaSheet({ open, onClose, vendedorAtualId }: Registra
     [encontreiros, equipeId],
   )
 
+  const cadastroAvulso = useMemo(() => encontreiros.find((e) => ehPaisAvulso(e.nome_completo)), [encontreiros])
+
   function resetComprador() {
+    setAvulso(false)
     setCirculoId('')
     setEquipeId('')
     setCompradorId('')
@@ -100,14 +105,24 @@ export function RegistrarVendaSheet({ open, onClose, vendedorAtualId }: Registra
     setEtapa('montar')
   }
 
-  function trocarTipo(tipo: CompradorTipo) {
+  function trocarTipo(tipo: CompradorTipo, paraAvulso = false) {
     setCompradorTipo(tipo)
-    setPago(false)
+    setAvulso(paraAvulso)
+    // Pais e visitantes não têm comanda: já vem marcado "Pago na hora".
+    setPago(paraAvulso)
     setForma('')
     setCirculoId('')
-    setEquipeId('')
-    setCompradorId('')
+    setEquipeId(paraAvulso ? (cadastroAvulso?.equipe_id ?? '') : '')
+    setCompradorId(paraAvulso ? (cadastroAvulso?.id ?? '') : '')
   }
+
+  // Cadastro genérico carregou depois de escolher "Pais e visitantes".
+  useEffect(() => {
+    if (avulso && !compradorId && cadastroAvulso) {
+      setCompradorId(cadastroAvulso.id)
+      setEquipeId(cadastroAvulso.equipe_id ?? '')
+    }
+  }, [avulso, compradorId, cadastroAvulso])
 
   function disponivelPara(produtoIdAlvo: string, estoqueAtualDoProduto: number) {
     const jaNoCarrinho = carrinho
@@ -195,7 +210,7 @@ export function RegistrarVendaSheet({ open, onClose, vendedorAtualId }: Registra
     }
     if (saving) return // proteção extra contra toque duplo
     if (!compradorId) {
-      toast.error(compradorTipo === 'encontrista' ? 'Selecione o encontrista.' : 'Selecione o servo.')
+      toast.error(avulso ? 'Cadastro "Pais e visitantes (venda avulsa)" não encontrado na aba Servos.' : compradorTipo === 'encontrista' ? 'Selecione o encontrista.' : 'Selecione o servo.')
       return
     }
     if (carrinho.length === 0) {
@@ -269,7 +284,7 @@ export function RegistrarVendaSheet({ open, onClose, vendedorAtualId }: Registra
       return
     }
     if (!compradorId) {
-      toast.error(compradorTipo === 'encontrista' ? 'Selecione o encontrista.' : 'Selecione o servo.')
+      toast.error(avulso ? 'Cadastro "Pais e visitantes (venda avulsa)" não encontrado na aba Servos.' : compradorTipo === 'encontrista' ? 'Selecione o encontrista.' : 'Selecione o servo.')
       return
     }
     if (carrinho.length === 0) {
@@ -424,19 +439,26 @@ export function RegistrarVendaSheet({ open, onClose, vendedorAtualId }: Registra
         <section>
           {passo(1, 'Quem está comprando?')}
           <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-2 rounded-xl bg-sand-100 p-1">
-              {(['encontrista', 'encontreiro'] as CompradorTipo[]).map((t) => (
-                <button
-                  key={t}
-                  onClick={() => trocarTipo(t)}
-                  aria-pressed={compradorTipo === t}
-                  className={`rounded-lg py-2.5 text-sm font-semibold transition ${
-                    compradorTipo === t ? 'bg-white text-brand-800 shadow-warm' : 'text-stone-500 hover:text-stone-700'
-                  }`}
-                >
-                  {t === 'encontrista' ? 'Encontrista' : 'Servo'}
-                </button>
-              ))}
+            <div className="grid grid-cols-3 rounded-xl bg-sand-100 p-1">
+              {([
+                ['encontrista', false, 'Encontrista'],
+                ['encontreiro', false, 'Servo'],
+                ['encontreiro', true, 'Pais e visitantes'],
+              ] as [CompradorTipo, boolean, string][]).map(([t, av, nome]) => {
+                const ativo = compradorTipo === t && avulso === av
+                return (
+                  <button
+                    key={nome}
+                    onClick={() => trocarTipo(t, av)}
+                    aria-pressed={ativo}
+                    className={`rounded-lg px-1 py-2.5 text-sm font-semibold leading-tight transition ${
+                      ativo ? 'bg-white text-brand-800 shadow-warm' : 'text-stone-500 hover:text-stone-700'
+                    }`}
+                  >
+                    {nome}
+                  </button>
+                )
+              })}
             </div>
 
             <div className={`grid gap-3 ${compradorTipo === 'encontrista' ? 'sm:grid-cols-2' : ''}`}>
@@ -498,6 +520,12 @@ export function RegistrarVendaSheet({ open, onClose, vendedorAtualId }: Registra
                   </div>
                 )}
               </>
+            ) : avulso ? (
+              <p className="rounded-lg bg-brand-50 px-3 py-2.5 text-sm text-brand-800 ring-1 ring-brand-100">
+                {cadastroAvulso
+                  ? <>Venda para <b>pais e visitantes</b>: não precisa informar o nome, é só escolher os produtos.</>
+                  : <>Falta o cadastro genérico <b>{NOME_PAIS_AVULSO}</b> na aba Servos (equipe Pais).</>}
+              </p>
             ) : (
               <>
                 <div>
@@ -527,9 +555,9 @@ export function RegistrarVendaSheet({ open, onClose, vendedorAtualId }: Registra
                 </div>
                 {equipeId && ehEquipePais(equipes.find((x) => x.id === equipeId)?.nome) && (
                   <p className="-mb-1 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">
-                    Venda para os <b>pais dos encontristas</b>: não precisa informar a pessoa ("{NOME_PAIS_AVULSO}" já vem selecionado).
+                    Venda para <b>pais e visitantes</b>: não precisa informar a pessoa ("{NOME_PAIS_AVULSO}" já vem selecionado).
                     {!encontreirosDaEquipe.some((x) => ehPaisAvulso(x.nome_completo)) && (
-                      <> Falta criar o cadastro genérico: rode o script <b>equipe-pais.sql</b> no Supabase.</>
+                      <> Falta o cadastro genérico com "venda avulsa" no nome nesta equipe.</>
                     )}
                   </p>
                 )}
@@ -645,7 +673,7 @@ export function RegistrarVendaSheet({ open, onClose, vendedorAtualId }: Registra
               <p className="mt-0.5 text-base font-semibold text-stone-900">{nomeComprador ?? '—'}</p>
               <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-600">
                 <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase ${compradorTipo === 'encontrista' ? 'bg-sky-50 text-sky-700' : 'bg-amber-50 text-amber-800'}`}>
-                  {compradorTipo === 'encontrista' ? 'Encontrista' : 'Servo'}
+                  {compradorTipo === 'encontrista' ? 'Encontrista' : avulso ? 'Pais e visitantes' : 'Servo'}
                 </span>
                 {compradorTipo === 'encontrista' ? (
                   <>
@@ -655,7 +683,7 @@ export function RegistrarVendaSheet({ open, onClose, vendedorAtualId }: Registra
                     </span>
                     <span>· {periodos.find((p) => p.id === periodoId)?.nome ?? '—'}</span>
                   </>
-                ) : (
+                ) : avulso ? null : (
                   <span>Equipe {equipes.find((e) => e.id === equipeId)?.nome ?? '—'}</span>
                 )}
                 {vendedorId && <span>· Vendedor: {vendedores.find((v) => v.id === vendedorId)?.nome}</span>}
