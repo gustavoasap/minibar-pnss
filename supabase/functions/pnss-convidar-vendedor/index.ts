@@ -45,13 +45,48 @@ Deno.serve(async (req: Request) => {
   try {
     const body = await req.json();
     const acao = String(body.acao ?? "");
-    if (!["criar_login", "resetar_senha", "alterar_senha", "concluir_troca_senha"].includes(acao)) {
+    if (!["criar_login", "resetar_senha", "alterar_senha", "concluir_troca_senha", "cadastro_publico"].includes(acao)) {
       return json({ error: "Ação inválida." }, 400);
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+    // ---------- "Cadastre-se" da tela de login (sem estar logado) ----------
+    // O projeto Supabase tem o cadastro público desligado (é compartilhado com
+    // outro app); o login do vendedor é criado aqui com o service role, já
+    // confirmado. O gatilho pnss_on_auth_user_created cria a linha em vendedores.
+    if (acao === "cadastro_publico") {
+      const admin = createClient(supabaseUrl, serviceKey, { db: { schema: "pnss" } });
+      const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "sem-ip";
+      for (const [chave, limite] of [["cadastro-ip:" + ip, 60], ["cadastro-total", 300]] as [string, number][]) {
+        const { error } = await admin.rpc("aplicar_rate_limit", { p_chave: chave, p_limite: limite, p_janela_segundos: 3600 });
+        if (error) return json({ error: "Muitos cadastros em pouco tempo. Aguarde alguns minutos e tente de novo." }, 429);
+      }
+      const nome = limparTexto(body.nome, 120);
+      const telefone = limparTexto(body.telefone, 20);
+      const email = limparTexto(body.email, 254).toLowerCase();
+      const senha = String(body.senha ?? "");
+      if (nome.length < 2) return json({ error: "Informe seu nome completo." }, 400);
+      if (!EMAIL_REGEX.test(email)) return json({ error: "Informe um e-mail válido." }, 400);
+      const digitos = telefone.replace(/\D/g, "");
+      if (telefone && (digitos.length < 10 || digitos.length > 11)) {
+        return json({ error: "Telefone inválido. Informe com DDD ou deixe em branco." }, 400);
+      }
+      if (!senhaForte(senha)) return json({ error: MSG_SENHA }, 400);
+      const { error: createErr } = await admin.auth.admin.createUser({
+        email,
+        password: senha,
+        email_confirm: true,
+        user_metadata: { nome, telefone: telefone || null },
+      });
+      if (createErr) {
+        const jaExiste = /already|registered|exists/i.test(createErr.message ?? "");
+        return json({ error: jaExiste ? "Esse e-mail já tem cadastro. Use a aba Entrar." : createErr.message }, 400);
+      }
+      return json({ ok: true });
+    }
 
     const authHeader = req.headers.get("Authorization") ?? "";
     const callerClient = createClient(supabaseUrl, anonKey, {

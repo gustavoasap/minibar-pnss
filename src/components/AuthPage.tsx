@@ -77,26 +77,37 @@ export function AuthPage() {
     }
 
     setSaving(true)
-    const { data, error } = await supabase.auth.signUp({
-      email: cadastroForm.email.trim(),
-      password: cadastroForm.senha,
-      options: {
-        // Link de confirmação do e-mail volta para o próprio app.
-        emailRedirectTo: window.location.origin,
-        data: {
-          nome: cadastroForm.nome.trim(),
-          telefone: cadastroForm.telefone.trim() || null,
-        },
+    // O login é criado pela Edge Function (o cadastro público do Supabase fica
+    // desligado neste projeto); depois entra direto com a senha escolhida.
+    const email = cadastroForm.email.trim()
+    const { data, error } = await supabase.functions.invoke('pnss-convidar-vendedor', {
+      body: {
+        acao: 'cadastro_publico',
+        nome: cadastroForm.nome.trim(),
+        telefone: cadastroForm.telefone.trim(),
+        email,
+        senha: cadastroForm.senha,
       },
     })
-    setSaving(false)
-
-    if (error) {
-      setError(error.message)
+    if (error || data?.error) {
+      let msg = data?.error as string | undefined
+      if (!msg && error && 'context' in error) {
+        try {
+          msg = (await (error as { context: Response }).context.json())?.error
+        } catch {
+          /* ignora */
+        }
+      }
+      setSaving(false)
+      setError(msg || 'Não foi possível criar a conta. Verifique a internet e tente de novo.')
       return
     }
-    if (!data.session) {
-      setConfirmarEmail(cadastroForm.email.trim())
+    const { error: erroLogin } = await supabase.auth.signInWithPassword({ email, password: cadastroForm.senha })
+    setSaving(false)
+    if (erroLogin) {
+      setModo('login')
+      setLoginForm({ email, senha: '' })
+      setError('Conta criada! Entre com seu e-mail e senha.')
     }
     // Se já veio com sessão (confirmação de e-mail desativada), o AuthGate
     // percebe a mudança de sessão sozinho e libera o app automaticamente.
